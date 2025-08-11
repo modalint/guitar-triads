@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interactive Guitar Triads — All Shapes (v2 spread fix)</title>
+  <style>
+    :root { --bg:#0b0d10; --panel:#12161b; --ink:#e8eef6; --muted:#93a1b2; --accent:#7dd3fc; --accent2:#a78bfa; --good:#34d399; --warn:#f59e0b; }
+    html,body{height:100%}
+    body{margin:0;background:radial-gradient(1200px 800px at 80% -20%,#1a2029 0%,var(--bg) 55%);color:var(--ink);font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial,"Noto Sans","Apple Color Emoji","Segoe UI Emoji";display:grid;grid-template-rows:auto 1fr;gap:14px;padding:18px}
+    header{display:grid;gap:10px}
+    .title{font-size:22px;font-weight:700;letter-spacing:.3px}
+    .controls{display:grid;grid-template-columns:repeat(6,minmax(160px,1fr));gap:10px;align-items:end}
+    fieldset{border:1px solid #223042;background:linear-gradient(180deg,#121821,#0f141b);border-radius:14px;padding:10px 12px}
+    legend{color:var(--muted);padding:0 6px;font-size:11px;letter-spacing:.6px;text-transform:uppercase}
+    label{display:grid;gap:6px}
+    select,button,input[type="checkbox"]{background:#0e141b;color:var(--ink);border:1px solid #243447;border-radius:10px;padding:8px 10px;outline:none}
+    select:focus,button:focus{border-color:var(--accent);box-shadow:0 0 0 3px #0ea5b814}
+    .row{display:flex;gap:8px;align-items:center}
+    .hint{color:var(--muted);font-size:12px}
+    .wrap{display:grid;grid-template-columns:1fr 320px;gap:14px;min-height:520px}
+    @media (max-width:1100px){.wrap{grid-template-columns:1fr}}
+    .board{position:relative;border-radius:16px;background:linear-gradient(180deg,#0f1318,#0c0f13);box-shadow:0 10px 30px #0008;display:grid;place-items:center;padding:18px}
+    canvas{width:100%;height:100%;max-height:620px;aspect-ratio:18/7;border-radius:12px;background:#10151c}
+    .sidebar{display:grid;align-content:start;gap:12px}
+    .card{background:var(--panel);border:1px solid #223042;border-radius:16px;padding:12px}
+    .card h3{margin:0 0 6px;font-size:13px;color:var(--muted);letter-spacing:.6px;text-transform:uppercase}
+    .badge{display:inline-grid;place-items:center;padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid #2a3a4e;color:var(--muted)}
+    .legend{display:flex;gap:8px;flex-wrap:wrap}
+    .legend .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:-1px}
+    .btnrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .btn{cursor:pointer;border:1px solid #2a3a4e;background:#0f141b;color:var(--ink);border-radius:10px;padding:8px 10px;text-align:center}
+    .btn[disabled]{opacity:.5;cursor:not-allowed}
+    .muted{color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">Interactive Guitar Triads — All Possible Shapes</div>
+    <div class="controls">
+      <fieldset><legend>Key</legend><label><select id="keySelect"></select><span class="hint">Tonic / root note</span></label></fieldset>
+      <fieldset><legend>Quality</legend><label><select id="qualitySelect"><option value="major">Major</option><option value="minor">Minor</option><option value="diminished">Diminished</option><option value="augmented">Augmented</option></select><span class="hint">Triad type</span></label></fieldset>
+      <fieldset><legend>String Set</legend><label><select id="setSelect"></select><span class="hint">Adjacent strings</span></label></fieldset>
+      <fieldset><legend>Inversion</legend><label><select id="invSelect"><option value="0">Root position (R–3–5)</option><option value="1">1st inversion (3–5–R)</option><option value="2">2nd inversion (5–R–3)</option></select><span class="hint">Order low→high</span></label></fieldset>
+      <fieldset><legend>Voicing</legend><label><select id="voicingSelect"><option value="close">Close triads</option><option value="spread">Spread triads</option><option value="all">All (close + spread)</option></select><span class="hint">Shape type</span></label></fieldset>
+      <fieldset><legend>Options</legend><label class="row"><input type="checkbox" id="showNames"/> <span>Note names</span></label><label class="row"><input type="checkbox" id="snapCaged" checked/> <span>Group by CAGED area</span></label></fieldset>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="board"><canvas id="fretboard" width="1600" height="620"></canvas></div>
+    <aside class="sidebar">
+      <div class="card"><h3>Shapes on Neck</h3><div id="shapeInfo" class="muted">Choose options to see shapes. Click a marker to focus a shape; ←/→ to navigate.</div></div>
+      <div class="card"><h3>Legend</h3><div class="legend"><span class="badge"><span class="dot" style="background:var(--accent)"></span>Root (R)</span><span class="badge"><span class="dot" style="background:var(--good)"></span>Third (3)</span><span class="badge"><span class="dot" style="background:var(--accent2)"></span>Fifth (5)</span><span class="badge"><span class="dot" style="background:var(--warn)"></span>Focus</span></div></div>
+      <div class="card"><h3>Navigate</h3><div class="btnrow"><button id="prevBtn" class="btn">◀ Prev</button><button id="clearBtn" class="btn">Clear</button><button id="nextBtn" class="btn">Next ▶</button></div><p class="muted" style="margin-top:8px">Pro tip: set <em>Voicing</em> to <strong>Spread</strong> to get open, piano‑like shapes; set <em>All</em> to see every valid voicing on the selected string set.</p></div>
+    </aside>
+  </div>
+
+  <script>
+  const NOTES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const VAL_TO_NOTE = (v)=>NOTES[(v%12+12)%12];
+  const OPEN_MIDI = [40,45,50,55,59,64]; // strings 6..1
+  const STRING_SETS = [[0,1,2],[1,2,3],[2,3,4],[3,4,5]];
+  const SET_LABELS = ["6–5–4","5–4–3","4–3–2","3–2–1"];
+
+  function triadIntervals(q){
+    return q==='major'?{R:0,3:4,5:7}:q==='minor'?{R:0,3:3,5:7}:q==='diminished'?{R:0,3:3,5:6}:{R:0,3:4,5:8};
+  }
+  function degreesForInversion(i){ return i===0?['R','3','5']:i===1?['3','5','R']:['5','R','3']; }
+
+  function findShapes({rootVal, quality, setIndex, inversion, voicing}){
+    const set = STRING_SETS[setIndex];
+    const degOrder = degreesForInversion(inversion);
+    const ivals = triadIntervals(quality);
+    const deg2semi = {R:ivals.R,3:ivals[3],5:ivals[5]};
+
+    const shapes=[]; const FMIN=0,FMAX=15;
+    for (let f0=FMIN; f0<=FMAX; f0++){
+      const s0=set[0], s1=set[1], s2=set[2];
+      const p0 = OPEN_MIDI[s0]+f0;
+      const [d0,d1,d2]=degOrder;
+      const rootMod = ((p0 - deg2semi[d0])%12+12)%12; if (rootMod!==rootVal) continue;
+
+      for (let k1=-1;k1<=2;k1++){
+        const t1 = (OPEN_MIDI[s0]+f0) - deg2semi[d0] + deg2semi[d1] + 12*k1; // pitch for string s1
+        const f1 = t1 - OPEN_MIDI[s1]; if (f1<FMIN||f1>FMAX) continue;
+        for (let k2=-1;k2<=2;k2++){
+          const t2 = (OPEN_MIDI[s0]+f0) - deg2semi[d0] + deg2semi[d2] + 12*k2; // pitch for s2
+          const f2 = t2 - OPEN_MIDI[s2]; if (f2<FMIN||f2>FMAX) continue;
+
+          // --- Correct spread detection ---
+          // Close baseline for the middle degree = the smallest pitch >= p0
+          let baseP1 = (OPEN_MIDI[s0]+f0) - deg2semi[d0] + deg2semi[d1];
+          while (baseP1 < p0) baseP1 += 12;
+          const isSpread = t1 >= baseP1 + 12 - 1e-6; // raised by at least an extra octave
+          const kind = isSpread? 'spread':'close';
+          if (voicing!=='all' && voicing!==kind) continue;
+
+          // Reasonable finger span guard
+          const span = Math.max(f0,f1,f2) - Math.min(f0,f1,f2);
+          if (span>9) continue;
+
+          shapes.push({frets:[f0,f1,f2], strings:set.slice(), degrees:[d0,d1,d2], kind, span, pitches:[p0,t1,t2]});
+        }
+      }
+    }
+    // dedupe
+    const seen=new Set(), out=[]; for (const sh of shapes){ const k=sh.frets.join('/')+'|'+sh.strings.join('-'); if(!seen.has(k)){seen.add(k); out.push(sh);} }
+    out.sort((a,b)=> (Math.min(...a.frets)-Math.min(...b.frets)) || (a.span-b.span));
+    return out;
+  }
+
+  const canvas=document.getElementById('fretboard'); const ctx=canvas.getContext('2d');
+  const state={keyVal:0,quality:'major',setIndex:3,inversion:0,voicing:'close',showNames:false,snapCaged:true,shapes:[],focus:-1};
+
+  function setupSelectors(){
+    const keySel=document.getElementById('keySelect'); NOTES.forEach((n,i)=>{const o=document.createElement('option');o.value=i;o.textContent=n;keySel.appendChild(o)}); keySel.value=0; keySel.addEventListener('change',e=>{state.keyVal=+e.target.value;refresh()});
+    document.getElementById('qualitySelect').addEventListener('change',e=>{state.quality=e.target.value;refresh()});
+    const setSel=document.getElementById('setSelect'); SET_LABELS.forEach((lab,i)=>{const o=document.createElement('option');o.value=i;o.textContent=lab;setSel.appendChild(o)}); setSel.value=state.setIndex; setSel.addEventListener('change',e=>{state.setIndex=+e.target.value;refresh()});
+    document.getElementById('invSelect').addEventListener('change',e=>{state.inversion=+e.target.value;refresh()});
+    document.getElementById('voicingSelect').addEventListener('change',e=>{state.voicing=e.target.value;refresh()});
+    document.getElementById('showNames').addEventListener('change',e=>{state.showNames=e.target.checked;draw()});
+    document.getElementById('snapCaged').addEventListener('change',e=>{state.snapCaged=e.target.checked;draw()});
+    document.getElementById('prevBtn').addEventListener('click',()=>{if(state.shapes.length){state.focus=(state.focus-1+state.shapes.length)%state.shapes.length;draw();updateInfo();}});
+    document.getElementById('nextBtn').addEventListener('click',()=>{if(state.shapes.length){state.focus=(state.focus+1)%state.shapes.length;draw();updateInfo();}});
+    document.getElementById('clearBtn').addEventListener('click',()=>{state.focus=-1;draw();updateInfo()});
+    window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')document.getElementById('prevBtn').click(); if(e.key==='ArrowRight')document.getElementById('nextBtn').click();});
+    canvas.addEventListener('click',onCanvasClick);
+  }
+
+  function refresh(){ state.shapes = findShapes({rootVal:state.keyVal, quality:state.quality, setIndex:state.setIndex, inversion:state.inversion, voicing:state.voicing}); state.focus = state.shapes.length?0:-1; draw(); updateInfo(); }
+  function noteAt(s,f){return VAL_TO_NOTE(OPEN_MIDI[s]+f)}
+
+  function updateInfo(){
+    const el=document.getElementById('shapeInfo'); if(!state.shapes.length){el.textContent='No shapes in view for this selection — try a different inversion/voicing or string set.';return}
+    const total=state.shapes.length; const idx=state.focus>=0?(state.focus+1):0; const focusText=state.focus>=0?`Focused ${idx}/${total}`:`Showing ${total} shapes`; const setLab=SET_LABELS[state.setIndex]; const invLab=['Root','1st','2nd'][state.inversion]; const kind=state.voicing==='all'?'close+spread':state.voicing; el.innerHTML=`<div style="margin-bottom:6px">${focusText} — <span class="badge">${NOTES[state.keyVal]} ${state.quality}</span> · <span class="badge">${setLab}</span> · <span class="badge">${invLab} inversion</span> · <span class="badge">${kind}</span></div>`; if(state.focus>=0){const sh=state.shapes[state.focus]; el.innerHTML+=`<div class="muted">Frets: ${sh.frets.join('-')} · Span ${sh.span} · Degrees ${sh.degrees.join('–')}</div>`;}
+  }
+
+  function onCanvasClick(evt){ const {left,top,width,height}=canvas.getBoundingClientRect(); const x=(evt.clientX-left)*(canvas.width/width); const y=(evt.clientY-top)*(canvas.height/height); if(!currentMarkers.length) return; let best={i:-1,d:Infinity}; currentMarkers.forEach((m,i)=>{const dx=x-m.x, dy=y-m.y; const d=Math.hypot(dx,dy); if(d<best.d) best={i,d};}); if(best.i>=0 && best.d<24){state.focus=currentMarkers[best.i].shapeIndex; draw(); updateInfo();} }
+
+  let currentMarkers=[];
+  function draw(){
+    const W=canvas.width,H=canvas.height; ctx.clearRect(0,0,W,H); const left=60,right=W-20,top=30,bottom=H-30; const frets=16,strings=6; ctx.fillStyle='#0f141b'; ctx.fillRect(left,top,right-left,bottom-top); ctx.strokeStyle='#1f2a36'; ctx.lineWidth=2; ctx.strokeRect(left,top,right-left,bottom-top);
+    for(let f=0;f<=frets;f++){ const x=left+(right-left)*(f/frets); ctx.strokeStyle=f===0?'#2e3b4a':'#2a3645'; ctx.lineWidth=f===0?6:2; ctx.beginPath(); ctx.moveTo(x,top); ctx.lineTo(x,bottom); ctx.stroke(); if(f>0){ctx.fillStyle='#627387'; ctx.font='12px system-ui'; ctx.textAlign='center'; ctx.fillText(f.toString(), x, bottom+18);} const dotY=(top+bottom)/2; if([3,5,7,9,15].includes(f)) dot(x,dotY,5); if(f===12){dot(x,dotY-18,5); dot(x,dotY+18,5);} }
+    function dot(x,y,r){ctx.fillStyle='#223042'; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();}
+    for(let s=0;s<strings;s++){ const y=top+(bottom-top)*(s/(strings-1)); ctx.strokeStyle='#2a3645'; ctx.lineWidth=1.5+(strings-1-s)*0.2; ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke(); ctx.fillStyle='#6e8094'; ctx.font='12px system-ui'; ctx.textAlign='right'; ctx.fillText(NOTES[OPEN_MIDI[s]%12], left-10, y+4); }
+
+    currentMarkers=[]; const shapes=state.shapes; const focusIdx=state.focus;
+    shapes.forEach((sh,idx)=>{ const isFocus=idx===focusIdx; const pts=sh.strings.map((strIdx,i)=>{ const y=top+(bottom-top)*(strIdx/(strings-1)); const x=left+(right-left)*(sh.frets[i]/frets); return {x,y}; }); ctx.strokeStyle=isFocus?'#f59e0b':(sh.kind==='spread'?'#536e8a':'#3a566f'); ctx.lineWidth=isFocus?3:1.5; ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y); ctx.lineTo(pts[1].x,pts[1].y); ctx.lineTo(pts[2].x,pts[2].y); ctx.stroke(); const colors={'R':'#7dd3fc','3':'#34d399','5':'#a78bfa'}; sh.degrees.forEach((dg,i)=>{ const {x,y}=pts[i]; const r=isFocus?10:8; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=colors[dg]; ctx.fill(); ctx.lineWidth=isFocus?2:1; ctx.strokeStyle='#0a0e13'; ctx.stroke(); ctx.fillStyle='#0a0e13'; ctx.font=(isFocus?'bold ':'')+'11px system-ui'; ctx.textAlign='center'; ctx.fillText(dg.replace('R','R'), x, y+4); if(state.showNames){ const name=noteAt(sh.strings[i], sh.frets[i]); ctx.fillStyle='#9fb2c8'; ctx.font='10px system-ui'; ctx.fillText(name, x, y-12);} currentMarkers.push({x,y,shapeIndex:idx}); }); if(state.snapCaged){ const minF=Math.min(...sh.frets); const x0=left+(right-left)*(minF/frets); ctx.fillStyle=isFocus?'#f59e0b22':'#8b9db10c'; ctx.fillRect(x0-8, top, 16, bottom-top);} });
+  }
+
+  setupSelectors();
+  refresh();
+  </script>
+</body>
+</html>
